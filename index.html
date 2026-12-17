@@ -1,20 +1,170 @@
-function doGet() {
-  var folderId = "MASUKKAN_ID_FOLDER_ANDA";
-  var folder = DriveApp.getFolderById(folderId);
-  var files = folder.getFiles();
-  var listLagu = [];
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pemutar Musik</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #121212;
+      color: #ffffff;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    .container {
+      width: 100%;
+      max-width: 500px;
+    }
+    h2 {
+      text-align: center;
+      margin-bottom: 20px;
+      font-size: 22px;
+    }
+    .card {
+      background: #1e1e1e;
+      padding: 18px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+    .card h3 {
+      margin: 0 0 12px 0;
+      font-size: 16px;
+      font-weight: 600;
+      color: #e0e0e0;
+      word-break: break-word;
+    }
+    iframe {
+      width: 100%;
+      height: 85px;
+      border: none;
+      border-radius: 8px;
+      background: #2a2a2a;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    button, .btn-link {
+      background: #2d88ff;
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-block;
+    }
+    button.secondary, .btn-link.secondary {
+      background: #333;
+      color: #e0e0e0;
+    }
+    #loading {
+      text-align: center;
+      color: #aaa;
+      padding: 20px 0;
+    }
+    .single-view {
+      margin-top: 40px;
+    }
+  </style>
+</head>
+<body>
 
-  while (files.hasNext()) {
-    var file = files.next();
-    if (file.getMimeType().indexOf("audio") !== -1) {
-      listLagu.push({
-        nama: file.getName().replace(/\.[^/.]+$/, ""), // hapus ekstensi .mp3
-        id: file.getId()
+  <div class="container">
+    <h2 id="page-title">Koleksi Musik</h2>
+    <div id="loading">Memuat...</div>
+    <div id="playlist"></div>
+  </div>
+
+  <script>
+    // Ganti dengan URL Aplikasi Web (/exec) dari Google Apps Script Anda
+    const scriptURL = "MASUKKAN_URL_APPS_SCRIPT_ANDA";
+
+    const params = new URLSearchParams(window.location.search);
+    const singleId = params.get("id");
+    const singleName = params.get("nama");
+    const baseUrl = window.location.origin + window.location.pathname;
+
+    const loading = document.getElementById("loading");
+    const playlist = document.getElementById("playlist");
+    const pageTitle = document.getElementById("page-title");
+
+    // MODE 1: Jika link yang dibuka mengandung ?id=... (Putar 1 lagu saja)
+    if (singleId) {
+      loading.style.display = "none";
+      pageTitle.innerText = singleName ? decodeURIComponent(singleName) : "Pemutar Musik";
+      
+      const card = document.createElement("div");
+      card.className = "card single-view";
+      card.innerHTML = `
+        <iframe 
+          src="https://drive.google.com/file/d/${encodeURIComponent(singleId)}/preview" 
+          allow="autoplay">
+        </iframe>
+        <div class="actions" style="justify-content:center; margin-top:18px;">
+          <a href="${baseUrl}" class="btn-link secondary">Lihat Semua Lagu</a>
+        </div>
+      `;
+      playlist.appendChild(card);
+
+    // MODE 2: Jika membuka link utama (Tampilkan semua daftar lagu + tombol salin link unik)
+    } else {
+      fetch(scriptURL)
+        .then(response => {
+          if (!response.ok) throw new Error("Gagal mengambil data");
+          return response.json();
+        })
+        .then(data => {
+          loading.style.display = "none";
+
+          if (!data || data.length === 0) {
+            playlist.innerHTML = "<p style='text-align:center; color:#aaa;'>Belum ada file musik di folder.</p>";
+            return;
+          }
+
+          data.forEach(lagu => {
+            const uniqueLink = `${baseUrl}?id=${encodeURIComponent(lagu.id)}&nama=${encodeURIComponent(lagu.nama)}`;
+            const card = document.createElement("div");
+            card.className = "card";
+            card.innerHTML = `
+              <h3>${lagu.nama}</h3>
+              <iframe 
+                src="https://drive.google.com/file/d/${lagu.id}/preview" 
+                allow="autoplay">
+              </iframe>
+              <div class="actions">
+                <button onclick="salinLink('${uniqueLink}', this)">Salin Link Lagu</button>
+                <a href="${uniqueLink}" class="btn-link secondary">Buka Khusus</a>
+              </div>
+            `;
+            playlist.appendChild(card);
+          });
+        })
+        .catch(error => {
+          loading.innerText = "Gagal memuat daftar lagu. Pastikan URL Apps Script sudah benar.";
+          console.error(error);
+        });
+    }
+
+    function salinLink(link, tombol) {
+      navigator.clipboard.writeText(link).then(() => {
+        const teksAwal = tombol.innerText;
+        tombol.innerText = "Link Tersalin!";
+        tombol.style.background = "#28a745";
+        setTimeout(() => {
+          tombol.innerText = teksAwal;
+          tombol.style.background = "#2d88ff";
+        }, 1800);
       });
     }
-  }
+  </script>
 
-  return ContentService
-    .createTextOutput(JSON.stringify(listLagu))
-    .setMimeType(ContentService.MimeType.JSON);
-}
+</body>
+</html>
